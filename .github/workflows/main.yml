@@ -1,0 +1,56 @@
+
+name: SRF ESP PANEL Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Extract Android Project
+        run: |
+          mkdir -p android-project
+          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "Android ZIP not found"
+            exit 1
+          fi
+          unzip -q "$ZIP" -d android-project
+          find android-project -type f | head -100
+
+      - name: Build Debug APK
+        run: |
+          BUILD_FILE=$(find android-project -name build.gradle.kts -o -name build.gradle | head -n 1)
+          if [ -z "$BUILD_FILE" ]; then
+            echo "Gradle build file not found"
+            exit 1
+          fi
+          cd "$(dirname "$BUILD_FILE")"
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SRF-ESP-PANEL-APK
+          path: android-project/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
